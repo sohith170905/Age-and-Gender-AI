@@ -5,6 +5,7 @@ import hmac
 import os
 import threading
 import time
+from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel
@@ -76,6 +77,62 @@ def models(_key: str = Depends(require_api_key)):
         {"id": model_id, "name": value["display_name"], "version": value["version"], "task": value["task"], "input_size": value["input_size"]}
         for model_id, value in _REGISTRY["models"].items()
     ]}
+
+
+def _get_analysis_status_payload():
+    models = _REGISTRY.get("models", {})
+    active_id = "agevision_onnx" if "agevision_onnx" in models else (list(models.keys())[0] if models else "unknown")
+    active_info = models.get(active_id, {})
+    return {
+        "status": "operational",
+        "service": _CONFIG.app_name,
+        "version": _CONFIG.app_version,
+        "engine": "synchronous_direct_inference",
+        "active_model": {
+            "id": active_id,
+            "name": active_info.get("display_name", active_id),
+            "version": active_info.get("version", _CONFIG.app_version),
+            "ready": True,
+        },
+        "capabilities": {
+            "face_detection": True,
+            "age_estimation": True,
+            "gender_classification": True,
+            "emotion_detection": True,
+        },
+        "queue_depth": 0,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/api/v1/analysis/status")
+@app.get("/api/analysis/status")
+def analysis_status_get(_key: str = Depends(require_api_key)):
+    try:
+        return _get_analysis_status_payload()
+    except Exception:
+        return error("status_check_failed", "Service status could not be determined.", 503)
+
+
+@app.post("/api/v1/analysis/status")
+@app.post("/api/analysis/status")
+async def analysis_status_post(request: Request, _key: str = Depends(require_api_key)):
+    try:
+        body = {}
+        try:
+            body = await request.json()
+        except Exception:
+            pass
+        job_id = body.get("job_id", "synchronous-inline") if isinstance(body, dict) else "synchronous-inline"
+        return {
+            "status": "completed",
+            "job_id": job_id,
+            "engine": "synchronous_direct_inference",
+            "message": "Direct in-memory synchronous pipeline. Processing is immediate upon request receipt.",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+    except Exception:
+        return error("status_check_failed", "Service status could not be determined.", 503)
 
 
 @app.post("/api/v1/analyze")

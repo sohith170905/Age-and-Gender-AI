@@ -13,15 +13,21 @@ class QualityResult:
 
 
 def image_quality(image: Image.Image, *, dark_threshold: float = 38.0, bright_threshold: float = 225.0) -> tuple[float, tuple[str, ...], float]:
-    rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
-    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    if image.mode == "L":
+        gray = np.asarray(image, dtype=np.uint8)
+    else:
+        rgb_img = image if image.mode == "RGB" else image.convert("RGB")
+        rgb = np.asarray(rgb_img, dtype=np.uint8)
+        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     luminance = float(gray.mean())
     flags = []
     if luminance < dark_threshold:
         flags.append("The image is very dark; improve the lighting.")
     elif luminance > bright_threshold:
         flags.append("The image is very bright; reduce glare or backlighting.")
-    blur_variance = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    lap = cv2.Laplacian(gray, cv2.CV_64F)
+    _, stddev = cv2.meanStdDev(lap)
+    blur_variance = float(stddev[0, 0] ** 2)
     return luminance, tuple(flags), blur_variance
 
 
@@ -37,9 +43,14 @@ def face_quality(image: Image.Image, bbox, *, min_blur_variance: float = 18.0, m
         flags.append("Face is close to the image edge and may be partly cut off.")
     if width < min_side or height < min_side:
         flags.append("Face is small; move closer for a more reliable estimate.")
-    crop = np.asarray(image.convert("RGB"), dtype=np.uint8)[y1:y2, x1:x2]
+    crop_img = image.crop((x1, y1, x2, y2))
+    if crop_img.mode != "RGB":
+        crop_img = crop_img.convert("RGB")
+    crop = np.asarray(crop_img, dtype=np.uint8)
     gray = cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
-    blur = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    lap = cv2.Laplacian(gray, cv2.CV_64F)
+    _, stddev = cv2.meanStdDev(lap)
+    blur = float(stddev[0, 0] ** 2)
     if blur < min_blur_variance:
         flags.append("Face appears blurry; hold the camera steady or use a sharper image.")
     score = max(0.0, 100.0 - 25.0 * len(flags))

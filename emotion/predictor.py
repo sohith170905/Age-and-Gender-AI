@@ -30,7 +30,8 @@ class EmotionPredictor:
                 image = Image.fromarray(np.asarray(image))
             except Exception as exc:
                 raise ValueError("Invalid image supplied for emotion prediction.") from exc
-        image = image.convert("RGB")
+        if image.mode != "RGB":
+            image = image.convert("RGB")
         if image.width <= 0 or image.height <= 0:
             raise ValueError("The image is empty.")
         if mode not in (STANDARD, TTA5):

@@ -41,7 +41,10 @@ def load_emotion_assets(model_path: Path = MODEL_PATH, class_map_path: Path = CL
     if ordered_classes != CLASS_NAMES:
         raise RuntimeError(f"Unexpected emotion class order: {ordered_classes}")
 
+    from services.analysis import configure_tf_threads
     import tensorflow as tf
+
+    configure_tf_threads(tf)
 
     # Allow TensorFlow and ONNX Runtime to share a GPU where one is available.
     try:

@@ -1,21 +1,25 @@
 [theme]
-base = "light"
-primaryColor = "#6d35e8"
-backgroundColor = "#f7f8fc"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#17203f"
+base = "dark"
+primaryColor = "#6A59E6"
+backgroundColor = "#0B0B14"
+secondaryBackgroundColor = "#14141F"
+textColor = "#ECECF6"
 font = "sans serif"
 
 [server]
 headless = true
 runOnSave = false
+fileWatcherType = "none"
 maxUploadSize = 16
 enableCORS = true
 enableXsrfProtection = true
+
+[runner]
+postScriptGC = true
 
 [browser]
 gatherUsageStats = false
 
 [client]
 toolbarMode = "minimal"
-showErrorDetails = "stacktrace"
+showErrorDetails = "full"
